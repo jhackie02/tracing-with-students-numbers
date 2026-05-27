@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Teacher's Tracing Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=ABeeZee&family=Balsamiq+Sans:wght@400&family=Yusei+Magic&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #ff6b6b;
+            --secondary: #4ecdc4;
+            --accent: #ffe66d;
+            --bg: #f7fff7;
+            --text: #2f2f2f;
+            --font-main: 'Comic Sans MS', 'Chalkboard SE', 'cursive';
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: var(--font-main);
+            background-color: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        /* Essential reset overrides to guarantee mouse click registration on touchpads & standard laptops */
+        button, input, select, textarea, .student-btn, .student-row, .letter-chip, #palette div {
+            user-select: auto !important;
+            pointer-events: auto !important;
+            cursor: pointer;
+        }
+
+        html {
+            font-size: 14px;
+        }
+        @media (min-width: 768px) {
+            html { font-size: 15px; }
+        }
+        @media (min-width: 1200px) {
+            html { font-size: 16px; }
+        }
+        @media (min-width: 1600px) {
+            html { font-size: 18px; }
+        }
+        @media (min-width: 2200px) {
+            html { font-size: 24px; }
+        }
+
+        .screen {
+            display: none;
+            position: fixed;
+            inset: 0;
+            padding: 20px;
+            flex-direction: column;
+            align-items: center;
+            background: radial-gradient(circle, #fff 0%, #e0f7fa 100%);
+            z-index: 10;
+        }
+
+        .screen.active { display: flex; }
+
+        #reveal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.95);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .reveal-card {
+            background: var(--accent);
+            padding: 4vw;
+            border-radius: 30px;
+            border: 8px solid var(--primary);
+            box-shadow: 0 20px 0 var(--primary);
+            min-width: 280px;
+            max-width: 90%;
+        }
+
+        #reveal-name {
+            font-size: min(5rem, 12vw) !important;
+            margin: 10px 0 0 0;
+        }
+
+        /* Custom alert and confirm modals to bypass browser sandboxing blocks */
+        .custom-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .custom-modal-overlay.active {
+            display: flex;
+        }
+        .custom-modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 25px;
+            max-width: 420px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+            border: 5px solid var(--primary);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .custom-modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 22px;
+            justify-content: center;
+        }
+        .modal-btn {
+            padding: 10px 22px;
+            border-radius: 12px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: var(--font-main);
+            font-size: 1rem;
+            transition: transform 0.1s;
+        }
+        .modal-btn:active { transform: scale(0.95); }
+        .modal-btn-yes { background: var(--secondary); color: white; }
+        .modal-btn-no { background: #eee; color: var(--text); }
+        .modal-btn-ok { background: var(--primary); color: white; width: 100%; }
+
+        .setup-container {
+            max-width: 650px;
+            width: 100%;
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            max-height: 90vh;
+        }
+
+        .student-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
+            gap: 8px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 15px;
+        }
+
+        .student-btn {
+            padding: 12px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            background: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            font-size: 0.95rem;
+        }
+
+        .student-btn.selected {
+            background: var(--secondary);
+            color: white;
+            border-color: var(--secondary);
+            transform: scale(0.95);
+        }
+
+        .custom-input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f9f9f9;
+            padding: 10px 15px;
+            border-radius: 15px;
+            border: 2px solid #eee;
+        }
+
+        .custom-input {
+            width: 80px;
+            padding: 8px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-family: var(--font-main);
+            font-size: 1.1rem;
+            text-align: center;
+            color: var(--text);
+        }
+
+        .custom-input:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        .game-layout {
+            display: grid;
+            grid-template-areas: 
+                "top top top"
+                "left mid mid"
+                "left bottom bottom";
+            grid-template-columns: 280px 1fr 1fr;
+            grid-template-rows: auto 1fr auto;
+            width: 100vw; 
+            height: 100vh;
+            gap: 10px; 
+            padding: 10px;
+        }
+
+        .top-bar {
+            grid-area: top;
+            background: white;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            gap: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            flex-wrap: wrap; 
+            min-height: auto;
+        }
+
+        .font-btn {
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+
+        .font-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .letter-chip {
+            width: 28px; height: 28px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 6px;
+            background: #eee;
+            color: #aaa;
+            font-weight: bold;
+            font-size: 0.8rem;
+            cursor: pointer;
+            border: 1px solid #ddd;
+            transition: all 0.2s;
+        }
+
+        .letter-chip.active {
+            background: var(--secondary);
+            color: white;
+            border-color: var(--secondary);
+        }
+
+        .left-panel {
+            grid-area: left;
+            background: white;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            overflow-y: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .student-list-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-bottom: 10px;
+        }
+
+        .student-row {
+            padding: 10px; margin-bottom: 5px; border-radius: 8px;
+            background: #f1f2f6; display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.95rem; cursor: pointer; border: 2px solid transparent;
+            transition: all 0.15s ease;
+        }
+        
+        .student-row:not(.done):hover {
+            border-color: var(--secondary);
+            background: #eefcfb;
+        }
+
+        .student-row.active { background: var(--accent); border-color: #ffa502; }
+        .student-row.done { opacity: 0.75; cursor: not-allowed; }
+
+        .btn-minus {
+            background: #ff7675; color: white; border: none; 
+            border-radius: 4px; padding: 2px 6px; cursor: pointer;
+            font-size: 0.7rem; font-weight: bold; margin-left: 5px;
+        }
+
+        .main-display {
+            grid-area: mid;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 10px;
+            position: relative;
+        }
+
+        .tracing-section {
+            grid-area: bottom;
+            background: white;
+            border-radius: 30px 30px 0 0;
+            display: flex;
+            padding: 20px;
+            box-shadow: 0 -10px 20px rgba(0,0,0,0.05);
+            min-height: 250px;
+            height: 45vh; 
+        }
+
+        .canvas-container {
+            flex-grow: 1;
+            position: relative;
+            background: #fff;
+            border-radius: 15px;
+            border: 4px solid #f0f0f0;
+            cursor: crosshair;
+            overflow: hidden;
+        }
+        
+        .cursor-pencil {
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'></path></svg>") 0 32, auto;
+        }
+        .cursor-eraser {
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><line x1='3' y1='9' x2='21' y2='9'></line></svg>") 16 16, auto;
+        }
+
+        #maskCanvas { display: none; }
+        
+        /* Strict touch-action isolated on drawing canvas only */
+        #traceCanvas { 
+            position: absolute; 
+            top: 0; left: 0; 
+            z-index: 5; 
+            background: transparent; 
+            width: 100%; height: 100%; 
+            touch-action: none; 
+        }
+
+        .guide-letter {
+            position: absolute; inset: 0;
+            display: flex; align-items: center; justify-content: center;
+            color: rgba(0, 0, 0, 0.2);
+            z-index: 2;
+            pointer-events: none;
+            line-height: 1;
+        }
+
+        .timer-ring {
+            position: absolute; top: 50%; right: 20px; transform: translateY(-50%);
+            width: 80px; height: 80px; border-radius: 50%;
+            background: white; border: 6px solid var(--primary);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .timer-ring span { font-size: 1.1rem; }
+        .timer-ring small { font-size: 0.6rem; color: #7f8c8d; }
+
+        .tracing-controls {
+            width: 140px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-left: 15px;
+            justify-content: flex-start;
+        }
+
+        .btn-done { background: #2ecc71; color: white; border: none; padding: 15px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .btn-random { background: #6c5ce7; color: white; border: none; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .btn-tool { background: #eee; border: 2px solid #ddd; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 0.8rem; }
+        .btn-tool.active { background: var(--secondary); color: white; border-color: var(--secondary); }
+
+        .ranking-card {
+            background: white; padding: 40px; border-radius: 30px; 
+            max-width: 500px; width: 90%; text-align: center;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+        }
+        .rank-row {
+            display: flex; justify-content: space-between; padding: 15px;
+            border-bottom: 2px solid #f0f0f0; font-size: 1.2rem;
+        }
+        .rank-row:last-child { border-bottom: none; }
+        .rank-1 { color: #f1c40f; font-weight: bold; font-size: 1.5rem; }
+
+        .f-balsamiq { font-family: 'Balsamiq Sans', cursive; }
+        .f-abeezee { font-family: 'ABeeZee', sans-serif; }
+        .f-magic { font-family: 'Yusei Magic', sans-serif; }
+        .f-comic { font-family: 'Comic Sans MS', cursive; }
+
+        #feedback {
+            position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            font-size: min(3rem, 6vw); z-index: 1000; display: none;
+            text-align: center;
+            background: white;
+            padding: 20px min(40px, 8vw);
+            border-radius: 30px;
+            border: 5px solid #eee;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 98;
+        }
+
+        @media (min-width: 1600px) {
+            .game-layout {
+                grid-template-columns: 320px 1fr 1fr;
+            }
+            .tracing-controls { width: 180px; }
+        }
+
+        @media (max-width: 900px) {
+            .game-layout {
+                grid-template-areas: 
+                    "top"
+                    "mid"
+                    "bottom";
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto 1fr;
+                overflow: hidden;
+            }
+
+            .left-panel {
+                position: fixed;
+                top: 0;
+                left: -320px; 
+                width: 300px;
+                height: 100%;
+                z-index: 99;
+                border-radius: 0 20px 20px 0;
+                box-shadow: 5px 0 15px rgba(0,0,0,0.15);
+                transform: translateX(0);
+                transition: left 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+            }
+
+            .left-panel.open {
+                left: 0;
+            }
+
+            .sidebar-overlay.active {
+                display: block;
+            }
+
+            .timer-ring {
+                position: static;
+                transform: none;
+                margin-left: auto;
+                width: 70px; height: 70px;
+            }
+            .main-display {
+                justify-content: space-between;
+                padding: 0 10px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .tracing-section {
+                flex-direction: column-reverse; 
+                padding: 10px;
+                gap: 10px;
+                height: 52vh;
+            }
+
+            .tracing-controls {
+                width: 100% !important;
+                flex-direction: row !important;
+                flex-wrap: wrap;
+                margin-left: 0;
+                gap: 5px;
+            }
+
+            .tracing-controls button {
+                flex: 1 1 auto;
+                padding: 8px !important;
+                font-size: 0.75rem !important;
+                margin: 0 !important;
+            }
+
+            .tracing-controls #palette {
+                width: 100%;
+                justify-content: center;
+                margin-top: 3px;
+            }
+            
+            .top-bar {
+                padding: 8px;
+                gap: 8px;
+            }
+
+            .font-btn {
+                padding: 4px 6px;
+                font-size: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SCREEN OVERLAYS: Sandbox safe dialogs replacing native alert and confirm -->
+    <div id="custom-alert-modal" class="custom-modal-overlay">
+        <div class="custom-modal-content">
+            <h3 style="color:var(--primary); margin:0 0 10px 0;">Notice 📢</h3>
+            <p id="custom-alert-msg" style="margin:0; line-height:1.4;"></p>
+            <div class="custom-modal-buttons">
+                <button id="alert-ok-btn" class="modal-btn modal-btn-ok">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="custom-confirm-modal" class="custom-modal-overlay">
+        <div class="custom-modal-content">
+            <h3 style="color:var(--secondary); margin:0 0 10px 0;">Are you sure? 🤔</h3>
+            <p id="custom-confirm-msg" style="margin:0; line-height:1.4;"></p>
+            <div class="custom-modal-buttons">
+                <button id="confirm-yes-btn" class="modal-btn modal-btn-yes">Yes</button>
+                <button id="confirm-no-btn" class="modal-btn modal-btn-no">No</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div id="reveal-overlay">
+        <div class="reveal-card">
+            <h3>UP NEXT...</h3>
+            <h1 id="reveal-name">?</h1>
+        </div>
+    </div>
+
+    <!-- Setup Screen -->
+    <div id="setup-screen" class="screen active">
+        <div class="setup-container">
+            <h1 style="color:var(--primary); margin-top:0;">Tracing Lesson</h1>
+            
+            <div style="text-align:left; margin-bottom: 20px;">
+                <label style="font-weight:bold; display:block; margin-bottom:5px;">1. Select Active Students</label>
+                <div class="student-grid" id="student-picker"></div>
+            </div>
+
+            <div style="text-align:left; margin-bottom: 20px;">
+                <label style="font-weight:bold; display:block; margin-bottom:5px;">2. How many letters per turn?</label>
+                <div class="custom-input-group">
+                    <input type="number" id="input-letter-count" class="custom-input" value="10" min="1" max="100">
+                    <span style="font-size: 0.9rem; color: #666;">letters pool target</span>
+                </div>
+            </div>
+
+            <div style="text-align:left; margin-bottom: 25px;">
+                <label style="font-weight:bold; display:block; margin-bottom:5px;">3. Timer Configuration</label>
+                <div class="custom-input-group" style="display: flex; gap: 15px;">
+                    <div>
+                        <input type="number" id="input-timer-mins" class="custom-input" value="3" min="0">
+                        <span style="font-size:0.9rem; margin-left:5px;">Min</span>
+                    </div>
+                    <div>
+                        <input type="number" id="input-timer-secs" class="custom-input" value="0" min="0" max="59">
+                        <span style="font-size:0.9rem; margin-left:5px;">Sec</span>
+                    </div>
+                </div>
+            </div>
+
+            <button id="start-game-btn" class="btn-done" style="padding: 15px 50px; font-size: 1.5rem; width:100%; border-radius:20px;">ENTER BOARD</button>
+        </div>
+    </div>
+
+    <!-- Main Game Screen -->
+    <div id="game-screen" class="screen">
+        <div class="game-layout">
+            <div class="top-bar">
+                <button id="menu-toggle-btn" class="font-btn" style="background-color: var(--secondary); color: white; border-color: var(--secondary); font-weight: bold; display: none;">👥 Roster</button>
+                
+                <div style="display:flex; gap:5px; align-items:center;">
+                    <button id="font-balsamiq-btn" class="font-btn f-balsamiq">Balsamiq</button>
+                    <button id="font-comic-btn" class="font-btn f-comic active">Comic</button>
+                    <button id="font-abeezee-btn" class="font-btn f-abeezee">ABeeZee</button>
+                    <button id="font-magic-btn" class="font-btn f-magic">Yusei Magic</button>
+                    <button id="toggle-all-letters-btn" class="font-btn" style="background: var(--primary); color: white; border-color: var(--primary); font-weight:bold;">✅ All / ❌ None</button>
+                </div>
+
+                <div style="flex-grow:1; display:flex; flex-wrap:wrap; gap:3px;" id="letter-pool"></div>
+                <div style="text-align:center">
+                    <div id="progress" style="font-size:0.7rem; font-weight:bold">0/0</div>
+                    <button id="swap-letter-btn" class="font-btn" style="width:100%">🔄 Swap</button>
+                </div>
+            </div>
+
+            <div class="left-panel" id="student-list-sidebar">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 2px dashed #f0f0f0; padding-bottom: 10px;">
+                    <span style="font-weight: bold; font-size: 1.1rem; color: var(--primary);">Class Roster</span>
+                    <button class="font-btn" style="background: var(--primary); color: white; display: none;" id="close-sidebar-btn">✕ Close</button>
+                </div>
+                <p style="margin: 0 0 5px 0; font-size: 0.8rem; color:#7f8c8d; font-weight: bold; text-align: center;">👇 CLICK NAME TO SELECT MANUALLY</p>
+                <div class="student-list-container" id="student-list"></div>
+                <button id="random-next-btn" class="btn-random">🎲 RANDOM NEXT</button>
+                <button id="end-session-btn" class="font-btn" style="margin-top:10px; background: #e74c3c; color: white;">🏁 END SESSION</button>
+            </div>
+
+            <div class="main-display">
+                <h2 id="status-msg" style="margin: 0; font-size: 1.25rem;">Select a student or draw!</h2>
+                <div class="timer-ring" id="timer-ui">
+                    <span id="time-left">0:00</span>
+                    <small>TIME</small>
+                </div>
+            </div>
+
+            <div class="tracing-section">
+                <div class="canvas-container cursor-pencil" id="canvas-wrap">
+                    <div class="guide-letter f-comic" id="guide-txt">?</div>
+                    <canvas id="maskCanvas"></canvas>
+                    <canvas id="traceCanvas"></canvas>
+                </div>
+                <div class="tracing-controls">
+                    <button id="pen-tool" class="btn-tool active">✏️ PENCIL</button>
+                    <button id="eraser-tool" class="btn-tool">🧽 ERASER</button>
+                    <button id="submit-trace-btn" class="btn-done" style="margin-top:auto">SUBMIT ✅</button>
+                    <button id="clear-canvas-btn" class="font-btn" style="background:#e67e22; color:white;">CLEAR ALL 🗑️</button>
+                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;" id="palette"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ranking Screen -->
+    <div id="ranking-screen" class="screen">
+        <div class="ranking-card">
+            <h1 style="color:var(--primary)">🏆 Final Ranking</h1>
+            <div id="ranking-list" style="margin: 20px 0;"></div>
+            <button id="reload-session-btn" class="btn-done">START NEW SESSION</button>
+        </div>
+    </div>
+
+    <div id="feedback"></div>
+
+    <script>
+        let config = {
+            selectedIDs: [],
+            letterCount: 10,
+            totalSeconds: 180,
+            currentFont: 'Comic Sans MS',
+            penColor: '#000000',
+            passThreshold: 60, 
+            currentTool: 'pen'
+        };
+
+        let state = {
+            students: [],
+            activeIdx: -1,
+            letters: [],
+            letterIdx: 0,
+            timeLeft: 0,
+            timer: null,
+            isActive: false
+        };
+
+        const canvas = document.getElementById('traceCanvas');
+        const ctx = canvas.getContext('2d');
+        const maskCanvas = document.getElementById('maskCanvas');
+        const mctx = maskCanvas.getContext('2d');
+        const canvasWrap = document.getElementById('canvas-wrap');
+        let drawing = false;
+
+        /* Sandboxed alert fallback */
+        function showCustomAlert(message) {
+            const alertBox = document.getElementById('custom-alert-modal');
+            document.getElementById('custom-alert-msg').innerText = message;
+            alertBox.classList.add('active');
+        }
+
+        function hideCustomAlert() {
+            document.getElementById('custom-alert-modal').classList.remove('active');
+        }
+
+        /* Sandboxed confirm callback state */
+        let confirmCallback = null;
+        function showCustomConfirm(message, onConfirm) {
+            const confirmBox = document.getElementById('custom-confirm-modal');
+            document.getElementById('custom-confirm-msg').innerText = message;
+            confirmBox.classList.add('active');
+            confirmCallback = onConfirm;
+        }
+
+        function handleCustomConfirm(yes) {
+            document.getElementById('custom-confirm-modal').classList.remove('active');
+            if (yes && confirmCallback) {
+                confirmCallback();
+            }
+            confirmCallback = null;
+        }
+
+        function init() {
+            const width = window.innerWidth;
+            adjustMobileSelectors(width);
+
+            // Bind Setup Buttons
+            document.getElementById('start-game-btn').addEventListener('click', startGame);
+            document.getElementById('alert-ok-btn').addEventListener('click', hideCustomAlert);
+            document.getElementById('confirm-yes-btn').addEventListener('click', () => handleCustomConfirm(true));
+            document.getElementById('confirm-no-btn').addEventListener('click', () => handleCustomConfirm(false));
+            document.getElementById('sidebar-overlay').addEventListener('click', toggleSidebar);
+            document.getElementById('close-sidebar-btn').addEventListener('click', toggleSidebar);
+            document.getElementById('menu-toggle-btn').addEventListener('click', toggleSidebar);
+
+            // Bind Top Nav & Controls
+        document.getElementById('font-balsamiq-btn').addEventListener('click', () => setFont('Balsamiq Sans'));
+        document.getElementById('font-comic-btn').addEventListener('click', () => setFont('Comic Sans MS'));
+        document.getElementById('font-abeezee-btn').addEventListener('click', () => setFont('ABeeZee'));
+        document.getElementById('font-magic-btn').addEventListener('click', () => setFont('Yusei Magic'));
+        
+        // New Toggle All Letters Logic
+        document.getElementById('toggle-all-letters-btn').addEventListener('click', () => {
+            const chips = document.querySelectorAll('.letter-chip');
+            const hasInactive = Array.from(chips).some(c => !c.classList.contains('active'));
+            chips.forEach(c => c.classList.toggle('active', hasInactive));
+        });
+
+        document.getElementById('swap-letter-btn').addEventListener('click', refreshLetter);
+        document.getElementById('random-next-btn').addEventListener('click', pickNextStudent);
+            document.getElementById('end-session-btn').addEventListener('click', showRanking);
+            document.getElementById('pen-tool').addEventListener('click', () => setTool('pen'));
+            document.getElementById('eraser-tool').addEventListener('click', () => setTool('eraser'));
+            document.getElementById('submit-trace-btn').addEventListener('click', submitTrace);
+            document.getElementById('clear-canvas-btn').addEventListener('click', clearCanvas);
+            document.getElementById('reload-session-btn').addEventListener('click', () => location.reload());
+
+            // Setup Roster Event Delegation (Immune to CSP blocking)
+            document.getElementById('student-list').addEventListener('click', (e) => {
+                const minusBtn = e.target.closest('.btn-minus');
+                if (minusBtn) {
+                    e.stopPropagation();
+                    const idx = parseInt(minusBtn.getAttribute('data-index'));
+                    deductScore(idx, e);
+                    return;
+                }
+                const row = e.target.closest('.student-row');
+                if (row) {
+                    const idx = parseInt(row.getAttribute('data-index'));
+                    selectStudentManually(idx);
+                }
+            });
+
+            // Generate student checkbox picking blocks programmatically
+            const picker = document.getElementById('student-picker');
+            for(let i=1; i<=20; i++) {
+                const b = document.createElement('button');
+                b.className = 'student-btn';
+                b.innerText = `#${i}`;
+                b.onclick = () => {
+                    const id = b.innerText;
+                    if (config.selectedIDs.includes(id)) {
+                        config.selectedIDs = config.selectedIDs.filter(x => x !== id);
+                        b.classList.remove('selected');
+                    } else {
+                        config.selectedIDs.push(id);
+                        b.classList.add('selected');
+                    }
+                };
+                picker.appendChild(b);
+            }
+
+            // Generate Active Alphabet Pool
+            const pool = document.getElementById('letter-pool');
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split('').forEach(l => {
+                const c = document.createElement('div');
+                c.className = 'letter-chip active';
+                c.innerText = l;
+                c.onclick = () => c.classList.toggle('active');
+                pool.appendChild(c);
+            });
+
+            // Color Palette Picker elements
+            const pal = document.getElementById('palette');
+            ['#000', '#2ecc71', '#3498db', '#e74c3c', '#9b59b6'].forEach(col => {
+                const s = document.createElement('div');
+                s.style.cssText = `width:25px; height:25px; border-radius:50%; background:${col}; cursor:pointer; border:2px solid #fff; box-shadow:0 0 5px rgba(0,0,0,0.1)`;
+                s.onclick = () => {
+                    config.penColor = col;
+                    setTool('pen');
+                    document.querySelectorAll('#palette div').forEach(d => d.style.borderColor = '#fff');
+                    s.style.borderColor = '#333';
+                };
+                pal.appendChild(s);
+            });
+        }
+
+        function toggleSidebar() {
+            const panel = document.getElementById('student-list-sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (panel && overlay) {
+                panel.classList.toggle('open');
+                overlay.classList.toggle('active');
+            }
+        }
+
+        function adjustMobileSelectors(width) {
+            const toggleBtn = document.getElementById('menu-toggle-btn');
+            const closeBtn = document.getElementById('close-sidebar-btn');
+            if(width <= 900) {
+                if(toggleBtn) toggleBtn.style.display = 'block';
+                if(closeBtn) closeBtn.style.display = 'block';
+            } else {
+                if(toggleBtn) toggleBtn.style.display = 'none';
+                if(closeBtn) closeBtn.style.display = 'none';
+                
+                const panel = document.getElementById('student-list-sidebar');
+                const overlay = document.getElementById('sidebar-overlay');
+                if(panel) panel.classList.remove('open');
+                if(overlay) overlay.classList.remove('active');
+            }
+        }
+
+        function setTool(tool) {
+            config.currentTool = tool;
+            document.getElementById('pen-tool').classList.toggle('active', tool === 'pen');
+            document.getElementById('eraser-tool').classList.toggle('active', tool === 'eraser');
+            canvasWrap.className = `canvas-container cursor-${tool === 'pen' ? 'pencil' : 'eraser'}`;
+        }
+
+        function startGame() {
+            if(config.selectedIDs.length === 0) {
+                showCustomAlert("Please select at least one student!");
+                return;
+            }
+
+            const inputCount = parseInt(document.getElementById('input-letter-count').value);
+            const inputMins = parseInt(document.getElementById('input-timer-mins').value) || 0;
+            const inputSecs = parseInt(document.getElementById('input-timer-secs').value) || 0;
+
+            config.letterCount = isNaN(inputCount) || inputCount < 1 ? 10 : inputCount;
+            config.totalSeconds = (inputMins * 60) + inputSecs;
+            if(config.totalSeconds <= 0) config.totalSeconds = 60; 
+
+            state.students = config.selectedIDs.map(id => ({ id, score: 0, done: false }));
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            
+            updateSidebar();
+            requestAnimationFrame(() => resize());
+        }
+
+        function selectStudentManually(index) {
+            if(state.students[index].done) return;
+            
+            if(state.isActive) {
+                showCustomConfirm("An active turn is currently running. Switch students anyway? Current turn progress will be abandoned.", () => {
+                    executeManualSelection(index);
+                });
+            } else {
+                executeManualSelection(index);
+            }
+        }
+
+        function executeManualSelection(index) {
+            if(window.innerWidth <= 900) {
+                toggleSidebar();
+            }
+
+            if(state.timer) clearInterval(state.timer);
+            state.activeIdx = index;
+            startTurn();
+        }
+
+        function pickNextStudent() {
+            const pool = state.students.filter(s => !s.done);
+            if(pool.length === 0) {
+                showCustomAlert("All selected students have completed their turns!");
+                return;
+            }
+            if(state.isActive) {
+                showCustomConfirm("A turn is currently running. Pick another student anyway?", () => {
+                    executeRandomSelection(pool);
+                });
+            } else {
+                executeRandomSelection(pool);
+            }
+        }
+
+        function executeRandomSelection(pool) {
+            if(window.innerWidth <= 900) {
+                const panel = document.getElementById('student-list-sidebar');
+                const overlay = document.getElementById('sidebar-overlay');
+                if(panel) panel.classList.remove('open');
+                if(overlay) overlay.classList.remove('active');
+            }
+
+            if(state.timer) clearInterval(state.timer);
+            state.isActive = false;
+
+            const overlay = document.getElementById('reveal-overlay');
+            overlay.style.display = 'flex';
+            let i = 0;
+            const iv = setInterval(() => {
+                const temp = pool[Math.floor(Math.random()*pool.length)];
+                document.getElementById('reveal-name').innerText = temp.id;
+                if(++i > 15) {
+                    clearInterval(iv);
+                    const chosen = pool[Math.floor(Math.random()*pool.length)];
+                    state.activeIdx = state.students.findIndex(s => s.id === chosen.id);
+                    document.getElementById('reveal-name').innerText = chosen.id;
+                    setTimeout(() => { overlay.style.display='none'; startTurn(); }, 1000);
+                }
+            }, 80);
+        }
+
+        function startTurn() {
+            const pool = Array.from(document.querySelectorAll('.letter-chip.active')).map(c => c.innerText);
+            if(pool.length === 0) {
+                showCustomAlert("Please make sure at least one letter is checked active in the top bar pool.");
+                return;
+            }
+            
+            state.letters = [];
+            for(let i=0; i<config.letterCount; i++) state.letters.push(pool[Math.floor(Math.random()*pool.length)]);
+            
+            state.letterIdx = 0;
+            state.timeLeft = config.totalSeconds;
+            state.isActive = true;
+            
+            document.getElementById('status-msg').innerText = `Student ${state.students[state.activeIdx].id}'s Turn!`;
+            loadLetter();
+            updateSidebar();
+            
+            if(state.timer) clearInterval(state.timer);
+            state.timer = setInterval(() => {
+                state.timeLeft--;
+                const m = Math.floor(state.timeLeft/60);
+                const s = state.timeLeft%60;
+                document.getElementById('time-left').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+                if(state.timeLeft <= 0) endTurn();
+            }, 1000);
+        }
+
+        function loadLetter() {
+            const L = state.letters[state.letterIdx];
+            const display = document.getElementById('guide-txt');
+            display.innerText = `${L}${L.toLowerCase()}`;
+            display.className = `guide-letter f-${getFontKey()}`;
+            document.getElementById('progress').innerText = `${state.letterIdx + 1}/${config.letterCount}`;
+            clearCanvas();
+            
+            if(maskCanvas.width === 0 || maskCanvas.height === 0) resize();
+            
+            const baseSize = Math.min(maskCanvas.width * 0.45, maskCanvas.height * 0.75);
+            display.style.fontSize = `${baseSize}px`;
+
+            mctx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+            mctx.font = `${baseSize}px ${config.currentFont}`;
+            mctx.textAlign = "center";
+            mctx.textBaseline = "middle";
+            mctx.fillStyle = "black";
+            mctx.fillText(display.innerText, maskCanvas.width/2, maskCanvas.height/2);
+            setTool('pen');
+        }
+
+        function getFontKey() {
+            if(config.currentFont.includes('Balsamiq')) return 'balsamiq';
+            if(config.currentFont.includes('ABeeZee')) return 'abeezee';
+            if(config.currentFont.includes('Yusei')) return 'magic';
+            return 'comic';
+        }
+
+        function setFont(f) {
+            config.currentFont = f;
+            document.querySelectorAll('.font-btn').forEach(b => b.classList.toggle('active', b.innerText.includes(f.split(' ')[0])));
+            if(state.isActive) loadLetter();
+        }
+
+        function clearCanvas() { ctx.clearRect(0,0,canvas.width,canvas.height); }
+
+        function deductScore(idx, event) {
+            event.stopPropagation(); 
+            state.students[idx].score = Math.max(0, state.students[idx].score - 10);
+            updateSidebar();
+        }
+
+        function submitTrace() {
+            if(!state.isActive) return;
+            
+            const tData = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+            const mData = mctx.getImageData(0,0,maskCanvas.width,maskCanvas.height).data;
+            
+            let hitPixels = 0;
+            let targetPixels = 0;
+            let missPixels = 0;
+            
+            for(let i=3; i<mData.length; i+=4) {
+                const isTarget = mData[i] > 10;
+                const isUser = tData[i] > 10;
+                if(isTarget) {
+                    targetPixels++;
+                    if(isUser) hitPixels++;
+                } else if(isUser) {
+                    missPixels++;
+                }
+            }
+            
+            if ((hitPixels + missPixels) < 100) {
+                showFeedback(0, false);
+                setTimeout(() => clearCanvas(), 1500);
+                return;
+            }
+
+            const coverageRatio = hitPixels / (targetPixels || 1);
+            if (coverageRatio < 0.60) {
+                let finalScore = Math.floor(coverageRatio * 100);
+                finalScore = Math.min(59, finalScore);
+                showFeedback(finalScore, false);
+                setTimeout(() => clearCanvas(), 1500);
+                return;
+            }
+            
+            const coverageScore = Math.min(100, (coverageRatio / 0.80) * 100);
+            const allowedStray = targetPixels * 0.15; 
+            const penalizedMisses = Math.max(0, missPixels - allowedStray);
+            const precisionRatio = hitPixels / (hitPixels + penalizedMisses);
+            const precisionScore = precisionRatio * 100;
+
+            let finalScore = Math.floor((coverageScore * 0.4) + (precisionScore * 0.6));
+            if (coverageRatio > 0.6) finalScore += 5;
+            finalScore = Math.max(0, Math.min(100, finalScore));
+
+            const isPass = finalScore >= config.passThreshold;
+
+            if (isPass) {
+                state.students[state.activeIdx].score += finalScore;
+                showFeedback(finalScore, true);
+                state.letterIdx++;
+                if(state.letterIdx >= config.letterCount) {
+                    setTimeout(() => endTurn(), 1500);
+                } else {
+                    setTimeout(() => loadLetter(), 1500);
+                }
+            } else {
+                showFeedback(finalScore, false);
+                setTimeout(() => clearCanvas(), 1500);
+            }
+            updateSidebar();
+        }
+
+        function showFeedback(score, isPass) {
+            const f = document.getElementById('feedback');
+            f.style.display = 'block';
+            f.style.borderColor = isPass ? '#2ecc71' : '#e74c3c';
+            if (isPass) {
+                let msg = "";
+                if (score >= 85) msg = "VERY GOOD! 🏆";
+                else if (score >= 75) msg = "GOOD! ⭐";
+                else msg = "NICE! 👍";
+                f.innerHTML = `<span style="color:#2ecc71; font-weight:bold;">${msg}</span><br><span style="font-size:1.5rem">+${score} Points!</span>`;
+            } else {
+                let hint = score < 60 ? "Trace the WHOLE shadow!" : "Stay inside the lines!";
+                f.innerHTML = `<span style="color:#e74c3c; font-weight:bold;">TRY AGAIN! ✏️</span><br><span style="font-size:1.2rem">${hint}<br><small>Score: ${score} (Need 60)</small></span>`;
+            }
+            setTimeout(() => f.style.display = 'none', 1500);
+        }
+
+        function endTurn() {
+            clearInterval(state.timer);
+            state.isActive = false;
+            state.students[state.activeIdx].done = true;
+            document.getElementById('status-msg').innerText = `Student ${state.students[state.activeIdx].id} Finished!`;
+            updateSidebar();
+            clearCanvas();
+            document.getElementById('guide-txt').innerText = "🏁";
+        }
+
+        function updateSidebar() {
+            const list = document.getElementById('student-list');
+            list.innerHTML = state.students.map((s, i) => `
+                <div class="student-row ${i === state.activeIdx ? 'active' : ''} ${s.done ? 'done' : ''}" data-index="${i}">
+                    <span>${s.id} ${s.done ? '✅' : ''}</span>
+                    <div style="display:flex; align-items:center;">
+                        <span style="font-weight:bold; margin-right:5px;">${s.score}</span>
+                        <button class="btn-minus" data-index="${i}">-10</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showRanking() {
+            if(state.timer) clearInterval(state.timer);
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('ranking-screen').classList.add('active');
+            
+            const sorted = [...state.students].sort((a, b) => b.score - a.score);
+            const list = document.getElementById('ranking-list');
+            list.innerHTML = sorted.map((s, i) => `
+                <div class="rank-row ${i === 0 ? 'rank-1' : ''}">
+                    <span>${i + 1}. Student ${s.id}</span>
+                    <span>${s.score} pts</span>
+                </div>
+            `).join('');
+        }
+
+        function resize() {
+            const w = document.getElementById('canvas-wrap');
+            if(!w) return;
+            const newWidth = w.clientWidth;
+            const newHeight = w.clientHeight;
+            if (newWidth === 0 || newHeight === 0) return;
+            let tempCanvas = null;
+            if (canvas.width > 0 && canvas.height > 0) {
+                tempCanvas = document.createElement('canvas');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
+            }
+            canvas.width = maskCanvas.width = newWidth;
+            canvas.height = maskCanvas.height = newHeight;
+            if (tempCanvas) ctx.drawImage(tempCanvas, 0, 0, canvas.width, canvas.height);
+            if (state.isActive) {
+                const L = state.letters[state.letterIdx];
+                const baseSize = Math.min(maskCanvas.width * 0.45, maskCanvas.height * 0.75);
+                const display = document.getElementById('guide-txt');
+                display.style.fontSize = `${baseSize}px`;
+
+                mctx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+                mctx.font = `${baseSize}px ${config.currentFont}`;
+                mctx.textAlign = "center";
+                mctx.textBaseline = "middle";
+                mctx.fillStyle = "black";
+                mctx.fillText(`${L}${L.toLowerCase()}`, maskCanvas.width/2, maskCanvas.height/2);
+            }
+        }
+
+        function getXY(e) {
+            const rect = canvas.getBoundingClientRect();
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+        }
+
+        function handleStart(e) {
+            if(!state.isActive) return;
+            drawing = true; 
+            const p = getXY(e); 
+            ctx.beginPath(); 
+            ctx.moveTo(p.x, p.y); 
+        }
+
+        function handleMove(e) {
+            if(!drawing || !state.isActive) return;
+            const p = getXY(e);
+            ctx.lineTo(p.x, p.y);
+            if (config.currentTool === 'eraser') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.lineWidth = 40;
+            } else {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = config.penColor;
+                ctx.lineWidth = 26;
+            }
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+        }
+
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', () => { drawing = false; ctx.globalCompositeOperation = 'source-over'; });
+        
+        // Pass non-passive touch listeners specifically on the tracing canvas
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, { passive: false });
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e); }, { passive: false });
+
+        function refreshLetter() {
+            if(!state.isActive) return;
+            const pool = Array.from(document.querySelectorAll('.letter-chip.active')).map(c => c.innerText);
+            if(pool.length > 0) {
+                state.letters[state.letterIdx] = pool[Math.floor(Math.random()*pool.length)];
+                loadLetter();
+            }
+        }
+
+        window.onload = init;
+        window.onresize = () => {
+            adjustMobileSelectors(window.innerWidth);
+            resize();
+        };
+    </script>
+</body>
+</html>
